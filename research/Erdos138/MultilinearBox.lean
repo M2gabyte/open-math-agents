@@ -31,21 +31,26 @@ noncomputable def Box.points {P n : ℕ} [NeZero P] (Q : Box P n) : Finset (Doma
 def Box.widthAtLeast {P n : ℕ} (Q : Box P n) (w : ℝ) : Prop :=
   ∀ i, w ≤ (Q.length i : ℝ)
 
+theorem dense_part_of_subset {X : Type*} [DecidableEq X] {Ω : Finset X} (hΩ : Ω.Nonempty)
+    (π : Finpartition Ω) (D : Finset X) (hsub : D⊆Ω) (δ : ℝ)
+    (hD : δ*(Ω.card:ℝ) ≤ (D.card:ℝ)) :
+    ∃ Q ∈ π.parts, δ*(Q.card:ℝ) ≤ ((D ∩ Q).card:ℝ) := by
+  classical
+  have hcov : D ⊆ π.parts.biUnion (fun Q => D ∩ Q) := fun x hx =>
+    mem_biUnion.mpr ⟨π.part x, π.part_mem.mpr (hsub hx),
+      mem_inter.mpr ⟨hx,π.mem_part (hsub hx)⟩⟩
+  have hupper : D.card ≤ ∑ Q ∈ π.parts, (D ∩ Q).card :=
+    (card_le_card hcov).trans card_biUnion_le
+  have hsize : (∑ Q ∈ π.parts, (Q.card:ℝ)) = Ω.card := by exact_mod_cast π.sum_card_parts
+  apply exists_le_of_sum_le (π.parts_nonempty hΩ.ne_empty)
+  rw [← mul_sum,hsize]
+  exact hD.trans (by exact_mod_cast hupper)
+
 theorem dense_part {X : Type*} [Fintype X] [DecidableEq X] [Nonempty X]
     (π : Finpartition (univ : Finset X)) (D : Finset X) (δ : ℝ)
     (hD : δ * Fintype.card X ≤ (D.card : ℝ)) :
-    ∃ Q ∈ π.parts, δ * (Q.card : ℝ) ≤ ((D ∩ Q).card : ℝ) := by
-  classical
-  have hcov : D ⊆ π.parts.biUnion (fun Q => D ∩ Q) := fun x hx =>
-    mem_biUnion.mpr ⟨π.part x, π.part_mem.mpr (mem_univ _),
-      mem_inter.mpr ⟨hx,π.mem_part (mem_univ _)⟩⟩
-  have hupper : D.card ≤ ∑ Q ∈ π.parts, (D ∩ Q).card :=
-    (card_le_card hcov).trans card_biUnion_le
-  have hsize : (∑ Q ∈ π.parts, (Q.card : ℝ)) = Fintype.card X := by
-    exact_mod_cast π.sum_card_parts.trans (card_univ : (univ : Finset X).card = _)
-  apply exists_le_of_sum_le (π.parts_nonempty univ_nonempty.ne_empty)
-  rw [← mul_sum, hsize]
-  exact hD.trans (by exact_mod_cast hupper)
+    ∃ Q ∈ π.parts, δ * (Q.card : ℝ) ≤ ((D ∩ Q).card : ℝ) :=
+  dense_part_of_subset univ_nonempty π D (subset_univ _) δ (by simpa only [card_univ] using hD)
 
 /-- From a dense set, an exceptional set, and model covers on the individual
 parts, select a single model and part. A model may cover a point multiple times. -/
